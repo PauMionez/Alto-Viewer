@@ -93,8 +93,8 @@ namespace Redaction_Tool_2026.MVVM.ViewModel
         {
             try
             {
-                const string filterExtensions = "*.jpg;*.jpeg;*.png;*.tif;*.tiff";
-                string? imageFilePath = GetFilePath($"Image files ({filterExtensions})", filterExtensions, "Open image file");
+                const string filterExtensions = "*.pdf";
+                string? imageFilePath = GetFilePath($"PDF files ({filterExtensions})", filterExtensions, "Open PDF file");
                 if (imageFilePath == null) return;
 
                 string imageName = Path.GetFileNameWithoutExtension(imageFilePath);
@@ -108,20 +108,7 @@ namespace Redaction_Tool_2026.MVVM.ViewModel
 
                 ImageFileName = Path.GetFileName(imageFilePath);
 
-                byte[] imageData;
-                using (var fs = new FileStream(imageFilePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite, 4096 * 3, useAsync: true))
-                {
-                    imageData = new byte[fs.Length];
-                    await fs.ReadAsync(imageData);
-                }
-
-                using var ms = new MemoryStream(imageData);
-                var bitmap = new BitmapImage();
-                bitmap.BeginInit();
-                bitmap.CacheOption = BitmapCacheOption.OnLoad;
-                bitmap.StreamSource = ms;
-                bitmap.EndInit();
-                bitmap.Freeze();
+                BitmapImage bitmap = await LoadPdfPageAsync(imageFilePath);
 
                 SelectedImageSource = bitmap;
                 ImageWidth = bitmap.PixelWidth;
@@ -131,6 +118,32 @@ namespace Redaction_Tool_2026.MVVM.ViewModel
                     ParseAlto(_codingTextControl.Text);
             }
             catch (Exception ex) { ErrorMessage(ex); }
+        }
+
+        /// <summary>
+        /// Renders the first page of a PDF file to a BitmapImage
+        /// using the built-in Windows.Data.Pdf WinRT API.
+        /// </summary>
+        private static async Task<BitmapImage> LoadPdfPageAsync(string pdfPath)
+        {
+            var file = await Windows.Storage.StorageFile.GetFileFromPathAsync(pdfPath);
+            var pdfDoc = await Windows.Data.Pdf.PdfDocument.LoadFromFileAsync(file);
+
+            using var page = pdfDoc.GetPage(0);
+            using var rasStream = new Windows.Storage.Streams.InMemoryRandomAccessStream();
+            await page.RenderToStreamAsync(rasStream);
+
+            var ms = new MemoryStream();
+            await rasStream.AsStream().CopyToAsync(ms);
+            ms.Position = 0;
+
+            var bitmap = new BitmapImage();
+            bitmap.BeginInit();
+            bitmap.StreamSource = ms;
+            bitmap.CacheOption = BitmapCacheOption.OnLoad;
+            bitmap.EndInit();
+            bitmap.Freeze();
+            return bitmap;
         }
 
         #endregion
