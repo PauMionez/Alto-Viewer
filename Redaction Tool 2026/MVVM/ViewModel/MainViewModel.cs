@@ -37,6 +37,7 @@ namespace Redaction_Tool_2026.MVVM.ViewModel
         [ObservableProperty] private string _xmlFileName = "...";
         [ObservableProperty] private string _imageFileName = "...";
         [ObservableProperty] private bool _isAutoHighlightString;
+        [ObservableProperty] private string _selectedStringContent = string.Empty;
 
         public string GlobalXmlFilePath = string.Empty;
 
@@ -47,6 +48,37 @@ namespace Redaction_Tool_2026.MVVM.ViewModel
         {
             foreach (var box in AltoCollection)
                 box.BoxTickness = value;
+        }
+
+        /// <summary>
+        /// Fires on every keystroke in the String Content textbox.
+        /// 1. Highlights every box whose CONTENT matches (green) or not (red).
+        /// 2. Immediately jumps the XML editor to the first matching &lt;String&gt; tag.
+        /// </summary>
+        partial void OnSelectedStringContentChanged(string value)
+        {
+            // — Highlight boxes —
+            foreach (var box in AltoCollection)
+            {
+                bool isMatch = !string.IsNullOrEmpty(value) &&
+                               string.Equals(box.Content, value, StringComparison.OrdinalIgnoreCase);
+
+                box.ColorBox           = isMatch ? Brushes.Green     : Brushes.Red;
+                box.BackgroundBoxColor = isMatch ? Brushes.Green      : Brushes.Transparent;
+                box.OpacityBackground  = isMatch ? 0.3               : (string.IsNullOrEmpty(value) ? 100 : 0.5);
+            }
+
+            // — Jump XML to first match —
+            if (string.IsNullOrEmpty(value) || _codingTextControl?.Document == null) return;
+
+            string pattern = $@"<String\b[^>]*\bCONTENT=""{Regex.Escape(value)}""[^>]*/>";
+            Match  xmlMatch = Regex.Match(_codingTextControl.Text, pattern, RegexOptions.IgnoreCase);
+            if (xmlMatch.Success)
+            {
+                _codingTextControl.Select(xmlMatch.Index, xmlMatch.Length);
+                _codingTextControl.ScrollToLine(
+                    _codingTextControl.Document.GetLineByOffset(xmlMatch.Index).LineNumber);
+            }
         }
 
         #endregion
@@ -239,6 +271,7 @@ namespace Redaction_Tool_2026.MVVM.ViewModel
                         AltoCollection.Add(new AltoModel
                         {
                             StringName = sElement.Attribute("ID")?.Value ?? string.Empty,
+                            Content    = content,
                             X = hpos,
                             Y = vpos,
                             Width = width,
@@ -425,6 +458,9 @@ namespace Redaction_Tool_2026.MVVM.ViewModel
                         _codingTextControl.Select(match.Index, match.Length);
                         _codingTextControl.ScrollToLine(_codingTextControl.Document.GetLineByOffset(match.Index).LineNumber);
                         _codingTextControl.Focus();
+
+                        // Reflect CONTENT in the textbox (also triggers highlight via OnSelectedStringContentChanged)
+                        SelectedStringContent = attrs.TryGetValue("CONTENT", out var c) ? c : string.Empty;
 
                         new SelectedStringChanged().AvalonTextSelectionChanged(_codingTextControl, AltoCollection);
                         break;

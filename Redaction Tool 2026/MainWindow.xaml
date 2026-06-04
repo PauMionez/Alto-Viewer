@@ -78,6 +78,17 @@
                                   Content="Activate Auto-Highlight"/>
                     </Border>
 
+                    <!-- String Content — reflects clicked box; type to search & jump -->
+                    <Border BorderBrush="#00FFFF" BorderThickness="0.6" CornerRadius="5" Margin="10,6,0,0" Padding="4,0">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="String Content:" Margin="4,0,6,0"
+                                       Foreground="White" FontWeight="Bold" VerticalAlignment="Center"/>
+                            <TextBox Text="{Binding SelectedStringContent, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                     Width="200" Margin="0,4" VerticalContentAlignment="Center"
+                                     ToolTip="Click a box to fill. Type to highlight matches and jump to that line in the XML."/>
+                        </StackPanel>
+                    </Border>
+
                 </StackPanel>
             </Expander>
         </hc:Card>

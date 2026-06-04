@@ -12,6 +12,13 @@ namespace Redaction_Tool_2026.MVVM.Model
             set => SetProperty(ref _stringName, value);
         }
 
+        private string _content = string.Empty;
+        public string Content
+        {
+            get => _content;
+            set => SetProperty(ref _content, value);
+        }
+
         private double _x;
         public double X { get => _x; set => SetProperty(ref _x, value); }
 
