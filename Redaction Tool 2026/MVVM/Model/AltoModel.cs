@@ -47,5 +47,8 @@ namespace Redaction_Tool_2026.MVVM.Model
 
         private double _opacityBackground = 100;
         public double OpacityBackground { get => _opacityBackground; set => SetProperty(ref _opacityBackground, value); }
+
+        private bool _isRedacted;
+        public bool IsRedacted { get => _isRedacted; set => SetProperty(ref _isRedacted, value); }
     }
 }

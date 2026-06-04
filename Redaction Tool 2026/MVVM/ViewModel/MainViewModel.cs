@@ -235,6 +235,7 @@ namespace Redaction_Tool_2026.MVVM.ViewModel
                         double.TryParse(sElement.Attribute("WIDTH")?.Value, out double width) &&
                         double.TryParse(sElement.Attribute("HEIGHT")?.Value, out double height))
                     {
+                        string content = sElement.Attribute("CONTENT")?.Value ?? string.Empty;
                         AltoCollection.Add(new AltoModel
                         {
                             StringName = sElement.Attribute("ID")?.Value ?? string.Empty,
@@ -242,6 +243,7 @@ namespace Redaction_Tool_2026.MVVM.ViewModel
                             Y = vpos,
                             Width = width,
                             Height = height,
+                            IsRedacted = string.IsNullOrEmpty(content),
                         });
                     }
                 }
@@ -276,7 +278,7 @@ namespace Redaction_Tool_2026.MVVM.ViewModel
                     box.ScaledHeight = box.Height * scaleY;
                     box.ColorBox = Brushes.Red;
                     box.BoxTickness = BoxTicknessUi;
-                    box.OpacityBackground = 100;
+                    box.OpacityBackground = 0.5;
                     box.BackgroundBoxColor = Brushes.Transparent;
                 }
             }
@@ -351,6 +353,44 @@ namespace Redaction_Tool_2026.MVVM.ViewModel
         }
 
         #endregion
+
+
+        /// <summary>
+        /// Clears the CONTENT attribute value of the currently selected &lt;String&gt; tag.
+        /// </summary>
+        [RelayCommand]
+        private void ClearSelectedContent()
+        {
+            try
+            {
+                if (_codingTextControl?.Document == null) return;
+
+                string fullText = _codingTextControl.Text;
+                int caretOrSelStart = _codingTextControl.SelectionStart;
+                int selectionLength = _codingTextControl.SelectionLength;
+
+                var stringRegex = new Regex(@"<String\b[^>]*/?>", RegexOptions.Compiled | RegexOptions.Singleline);
+
+                foreach (Match match in stringRegex.Matches(fullText))
+                {
+                    bool overlaps = selectionLength > 0
+                        ? caretOrSelStart >= match.Index && caretOrSelStart < match.Index + match.Length
+                        : caretOrSelStart >= match.Index && caretOrSelStart <= match.Index + match.Length;
+
+                    if (!overlaps) continue;
+
+                    string oldTag = match.Value;
+                    string newTag = Regex.Replace(oldTag, @"CONTENT=""[^""]*""", @"CONTENT=""""");
+
+                    if (oldTag == newTag) break; // already empty or absent
+
+                    _codingTextControl.Document.Replace(match.Index, match.Length, newTag);
+                    _codingTextControl.Select(match.Index, newTag.Length);
+                    break;
+                }
+            }
+            catch (Exception ex) { ErrorMessage(ex); }
+        }
 
 
         /// <summary>

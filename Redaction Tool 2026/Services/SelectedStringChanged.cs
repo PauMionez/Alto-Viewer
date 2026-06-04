@@ -51,7 +51,7 @@ namespace Redaction_Tool_2026.Services
                         else
                         {
                             word.ColorBox = Brushes.Red;
-                            word.OpacityBackground = 100;
+                            word.OpacityBackground = 0.5;
                             word.BackgroundBoxColor = Brushes.Transparent;
                         }
                     }
