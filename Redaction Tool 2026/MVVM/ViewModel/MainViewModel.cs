@@ -185,12 +185,54 @@ namespace Redaction_Tool_2026.MVVM.ViewModel
         [RelayCommand]
         private void XmlTextChanged()
         {
+            // Edit restrictions guarantee only CONTENT values can change.
+            // Coordinates never move → no need to call ParseAlto at all.
+            // Just sync the Content property of the one model on the current line.
             try
             {
-                if (_codingTextControl != null && !string.IsNullOrWhiteSpace(_codingTextControl.Text))
-                    ParseAlto(_codingTextControl.Text);
+                SyncEditedModelContent();
             }
             catch (Exception ex) { ErrorMessage(ex); }
+        }
+
+        /// <summary>
+        /// Updates <see cref="AltoModel.Content"/> for the &lt;String&gt; tag on the
+        /// current caret line — without touching coordinates or rebuilding the collection.
+        /// </summary>
+        private void SyncEditedModelContent()
+        {
+            if (_codingTextControl?.Document == null || AltoCollection.Count == 0) return;
+
+            int caretOffset = _codingTextControl.CaretOffset;
+            var line        = _codingTextControl.Document.GetLineByOffset(caretOffset);
+            string lineText = _codingTextControl.Document.GetText(line);
+
+            // Quick bail-out: only String tags carry HPOS
+            if (!lineText.Contains("HPOS", StringComparison.OrdinalIgnoreCase)) return;
+
+            // Parse every attribute on this one line
+            var attrRegex = new Regex(@"(\w+)=""([^""]*)""", RegexOptions.Compiled);
+            var attrs = attrRegex.Matches(lineText)
+                .Cast<Match>()
+                .ToDictionary(m => m.Groups[1].Value, m => m.Groups[2].Value,
+                              StringComparer.OrdinalIgnoreCase);
+
+            if (!attrs.TryGetValue("HPOS", out var hposStr) ||
+                !attrs.TryGetValue("VPOS", out var vposStr)) return;
+
+            if (!double.TryParse(hposStr, out double hpos) ||
+                !double.TryParse(vposStr, out double vpos)) return;
+
+            string newContent = attrs.TryGetValue("CONTENT", out var c) ? c : string.Empty;
+
+            // Find and update only the matching model — O(n) but no collection rebuild
+            var model = AltoCollection.FirstOrDefault(m =>
+                Math.Abs(m.X - hpos) < 0.1 && Math.Abs(m.Y - vpos) < 0.1);
+
+            if (model == null) return;
+
+            model.Content    = newContent;
+            model.IsRedacted = string.IsNullOrEmpty(newContent);
         }
 
         [RelayCommand]
