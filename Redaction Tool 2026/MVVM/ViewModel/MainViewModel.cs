@@ -33,7 +33,7 @@ namespace Redaction_Tool_2026.MVVM.ViewModel
         [ObservableProperty] private double _imageWidth;
         [ObservableProperty] private double _canvasHeight;
         [ObservableProperty] private double _canvasWidth;
-        [ObservableProperty] private int _boxTicknessUi = 5;
+        [ObservableProperty] private int _boxTicknessUi = 1;
         [ObservableProperty] private string _xmlFileName = "...";
         [ObservableProperty] private string _imageFileName = "...";
         [ObservableProperty] private bool _isAutoHighlightString;
@@ -47,28 +47,24 @@ namespace Redaction_Tool_2026.MVVM.ViewModel
         partial void OnBoxTicknessUiChanged(int value)
         {
             foreach (var box in AltoCollection)
+            {
                 box.BoxTickness = value;
+            }
         }
 
-        /// <summary>
-        /// Fires on every keystroke in the String Content textbox.
-        /// 1. Highlights every box whose CONTENT matches (green) or not (red).
-        /// 2. Immediately jumps the XML editor to the first matching &lt;String&gt; tag.
-        /// </summary>
         partial void OnSelectedStringContentChanged(string value)
         {
-            // — Highlight boxes —
+            //Highlight boxes
             foreach (var box in AltoCollection)
             {
-                bool isMatch = !string.IsNullOrEmpty(value) &&
-                               string.Equals(box.Content, value, StringComparison.OrdinalIgnoreCase);
+                bool isMatch = !string.IsNullOrEmpty(value) && string.Equals(box.Content, value, StringComparison.OrdinalIgnoreCase);
 
-                box.ColorBox           = isMatch ? Brushes.Green     : Brushes.Red;
-                box.BackgroundBoxColor = isMatch ? Brushes.Green      : Brushes.Transparent;
-                box.OpacityBackground  = isMatch ? 0.3               : (string.IsNullOrEmpty(value) ? 100 : 0.5);
+                box.ColorBox           = isMatch ? Brushes.Green : Brushes.Red;
+                box.BackgroundBoxColor = isMatch ? Brushes.Green : Brushes.Transparent;
+                box.OpacityBackground  = isMatch ? 0.3 : (string.IsNullOrEmpty(value) ? 100 : 0.5);
             }
 
-            // — Jump XML to first match —
+            //Jump XML to first match
             if (string.IsNullOrEmpty(value) || _codingTextControl?.Document == null) return;
 
             string pattern = $@"<String\b[^>]*\bCONTENT=""{Regex.Escape(value)}""[^>]*/>";
@@ -76,8 +72,7 @@ namespace Redaction_Tool_2026.MVVM.ViewModel
             if (xmlMatch.Success)
             {
                 _codingTextControl.Select(xmlMatch.Index, xmlMatch.Length);
-                _codingTextControl.ScrollToLine(
-                    _codingTextControl.Document.GetLineByOffset(xmlMatch.Index).LineNumber);
+                _codingTextControl.ScrollToLine(_codingTextControl.Document.GetLineByOffset(xmlMatch.Index).LineNumber);
             }
         }
 
@@ -93,7 +88,10 @@ namespace Redaction_Tool_2026.MVVM.ViewModel
                 _codingTextControl.TextArea.TextView.LineTransformers.Clear();
                 _codingTextControl.TextArea.TextView.LineTransformers.Add(new TagChangeColor());
             }
-            catch (Exception ex) { ErrorMessage(ex); }
+            catch (Exception ex) 
+            { 
+                ErrorMessage(ex); 
+            }
         }
 
         #region File Selection
@@ -107,8 +105,8 @@ namespace Redaction_Tool_2026.MVVM.ViewModel
                 if (altoFilePath == null) return;
 
                 string textContent;
-                using (var fs = new FileStream(altoFilePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
-                using (var reader = new StreamReader(fs, Encoding.UTF8))
+                using (FileStream fs = new FileStream(altoFilePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+                using (StreamReader reader = new StreamReader(fs, Encoding.UTF8))
                 {
                     textContent = await reader.ReadToEndAsync();
                 }
@@ -117,7 +115,10 @@ namespace Redaction_Tool_2026.MVVM.ViewModel
                 GlobalXmlFilePath = altoFilePath;
                 XmlFileName = Path.GetFileName(altoFilePath);
             }
-            catch (Exception ex) { ErrorMessage(ex); }
+            catch (Exception ex) 
+            {
+                ErrorMessage(ex); 
+            }
         }
 
         [RelayCommand]
@@ -147,13 +148,17 @@ namespace Redaction_Tool_2026.MVVM.ViewModel
                 ImageHeight = bitmap.PixelHeight;
 
                 if (_codingTextControl != null)
+                {
                     ParseAlto(_codingTextControl.Text);
+                }
             }
-            catch (Exception ex) { ErrorMessage(ex); }
+            catch (Exception ex)
+            {
+                ErrorMessage(ex);
+            }
         }
 
         /// <summary>
-        /// Renders the first page of a PDF file to a BitmapImage
         /// using the built-in Windows.Data.Pdf WinRT API.
         /// </summary>
         private static async Task<BitmapImage> LoadPdfPageAsync(string pdfPath)
@@ -165,11 +170,11 @@ namespace Redaction_Tool_2026.MVVM.ViewModel
             using var rasStream = new Windows.Storage.Streams.InMemoryRandomAccessStream();
             await page.RenderToStreamAsync(rasStream);
 
-            var ms = new MemoryStream();
+            MemoryStream ms = new MemoryStream();
             await rasStream.AsStream().CopyToAsync(ms);
             ms.Position = 0;
 
-            var bitmap = new BitmapImage();
+            BitmapImage bitmap = new BitmapImage();
             bitmap.BeginInit();
             bitmap.StreamSource = ms;
             bitmap.CacheOption = BitmapCacheOption.OnLoad;
@@ -186,8 +191,8 @@ namespace Redaction_Tool_2026.MVVM.ViewModel
         private void XmlTextChanged()
         {
             // Edit restrictions guarantee only CONTENT values can change.
-            // Coordinates never move → no need to call ParseAlto at all.
-            // Just sync the Content property of the one model on the current line.
+            // Coordinates never move → no ParseAlto needed at all.
+            // Just sync the Content of the one model on the current line.
             try
             {
                 SyncEditedModelContent();
@@ -197,35 +202,32 @@ namespace Redaction_Tool_2026.MVVM.ViewModel
 
         /// <summary>
         /// Updates <see cref="AltoModel.Content"/> for the &lt;String&gt; tag on the
-        /// current caret line — without touching coordinates or rebuilding the collection.
+        /// current caret line — no collection rebuild, no coordinate recalculation.
         /// </summary>
         private void SyncEditedModelContent()
         {
             if (_codingTextControl?.Document == null || AltoCollection.Count == 0) return;
 
             int caretOffset = _codingTextControl.CaretOffset;
-            var line        = _codingTextControl.Document.GetLineByOffset(caretOffset);
+            var line = _codingTextControl.Document.GetLineByOffset(caretOffset);
             string lineText = _codingTextControl.Document.GetText(line);
 
-            // Quick bail-out: only String tags carry HPOS
+            //only <String> tags carry HPOS
             if (!lineText.Contains("HPOS", StringComparison.OrdinalIgnoreCase)) return;
 
-            // Parse every attribute on this one line
+            // Parse every attribute on this single line
             var attrRegex = new Regex(@"(\w+)=""([^""]*)""", RegexOptions.Compiled);
             var attrs = attrRegex.Matches(lineText)
                 .Cast<Match>()
-                .ToDictionary(m => m.Groups[1].Value, m => m.Groups[2].Value,
-                              StringComparer.OrdinalIgnoreCase);
+                .ToDictionary(m => m.Groups[1].Value, m => m.Groups[2].Value, StringComparer.OrdinalIgnoreCase);
 
-            if (!attrs.TryGetValue("HPOS", out var hposStr) ||
-                !attrs.TryGetValue("VPOS", out var vposStr)) return;
+            if (!attrs.TryGetValue("HPOS", out var hposStr) || !attrs.TryGetValue("VPOS", out var vposStr)) return;
 
-            if (!double.TryParse(hposStr, out double hpos) ||
-                !double.TryParse(vposStr, out double vpos)) return;
+            if (!double.TryParse(hposStr, out double hpos) || !double.TryParse(vposStr, out double vpos)) return;
 
             string newContent = attrs.TryGetValue("CONTENT", out var c) ? c : string.Empty;
 
-            // Find and update only the matching model — O(n) but no collection rebuild
+            // Update only the one matching model — no rebuild
             var model = AltoCollection.FirstOrDefault(m =>
                 Math.Abs(m.X - hpos) < 0.1 && Math.Abs(m.Y - vpos) < 0.1);
 
@@ -268,7 +270,10 @@ namespace Redaction_Tool_2026.MVVM.ViewModel
                     }
                 }, DispatcherPriority.ApplicationIdle);
             }
-            catch (Exception ex) { ErrorMessage(ex); }
+            catch (Exception ex) 
+            { 
+                ErrorMessage(ex); 
+            }
         }
 
         [RelayCommand]
@@ -283,7 +288,10 @@ namespace Redaction_Tool_2026.MVVM.ViewModel
                     args.Handled = true;
                 }
             }
-            catch (Exception ex) { ErrorMessage(ex); }
+            catch (Exception ex) 
+            { 
+                ErrorMessage(ex); 
+            }
         }
 
         #endregion
@@ -333,7 +341,10 @@ namespace Redaction_Tool_2026.MVVM.ViewModel
                     UpdateAltoScales(ImageWidth, ImageHeight);
                 }
             }
-            catch (Exception ex) { ErrorMessage(ex); }
+            catch (Exception ex) 
+            { 
+                ErrorMessage(ex); 
+            }
         }
 
         private void UpdateAltoScales(double actualWidth, double actualHeight)
@@ -357,7 +368,10 @@ namespace Redaction_Tool_2026.MVVM.ViewModel
                     box.BackgroundBoxColor = Brushes.Transparent;
                 }
             }
-            catch (Exception ex) { ErrorMessage(ex); }
+            catch (Exception ex) 
+            {
+                ErrorMessage(ex); 
+            }
         }
 
         #endregion
@@ -375,14 +389,21 @@ namespace Redaction_Tool_2026.MVVM.ViewModel
                 File.WriteAllText(GlobalXmlFilePath, updatedXml, Encoding.UTF8);
 
                 if (_codingTextControl != null)
+                {
                     _codingTextControl.Text = updatedXml;
+                }
 
                 if (_codingTextControl != null)
+                {
                     ParseAlto(_codingTextControl.Text);
+                }
 
                 InformationMessage("Save XML successful", "Success");
             }
-            catch (Exception ex) { ErrorMessage(ex); }
+            catch (Exception ex) 
+            { 
+                ErrorMessage(ex); 
+            }
         }
 
         [RelayCommand]
@@ -394,9 +415,7 @@ namespace Redaction_Tool_2026.MVVM.ViewModel
 
                 string selectedText = _codingTextControl.TextArea.Selection.GetText()?.Trim() ?? string.Empty;
 
-                var stringRegex = new Regex(
-                    @"<String ID=""(.*?)"" HPOS=""(.*?)"" VPOS=""(.*?)"" WIDTH=""(.*?)"" HEIGHT=""(.*?)"" WC=""(.*?)"" CONTENT=""(.*?)""",
-                    RegexOptions.Compiled);
+                var stringRegex = new Regex( @"<String ID=""(.*?)"" HPOS=""(.*?)"" VPOS=""(.*?)"" WIDTH=""(.*?)"" HEIGHT=""(.*?)"" WC=""(.*?)"" CONTENT=""(.*?)""", RegexOptions.Compiled);
                 Match match = stringRegex.Match(selectedText);
                 if (!match.Success) return;
 
@@ -424,7 +443,10 @@ namespace Redaction_Tool_2026.MVVM.ViewModel
                 int insertOffset = _codingTextControl.SelectionStart + _codingTextControl.SelectionLength;
                 _codingTextControl.Document.Insert(insertOffset, Environment.NewLine + "\t\t\t\t\t\t\t" + newTag);
             }
-            catch (Exception ex) { ErrorMessage(ex); }
+            catch (Exception ex) 
+            { 
+                ErrorMessage(ex); 
+            }
         }
 
         #endregion
